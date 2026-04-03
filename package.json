@@ -1,0 +1,38 @@
+{
+  "name": "homebridge-shopsavvy",
+  "displayName": "ShopSavvy",
+  "version": "1.0.0",
+  "description": "Homebridge plugin for ShopSavvy price tracking. Maps tracked products to ContactSensor accessories that trigger when prices drop below your threshold.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "shopsavvy",
+    "price-tracking",
+    "price-alert",
+    "smart-home"
+  ],
+  "author": "ShopSavvy by Monolith Technologies, Inc.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shopsavvy/homebridge-shopsavvy"
+  },
+  "engines": {
+    "homebridge": ">=1.6.0",
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@shopsavvy/sdk": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "homebridge": "^1.8.0",
+    "typescript": "^5.4.0"
+  }
+}

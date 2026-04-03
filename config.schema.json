@@ -1,0 +1,57 @@
+{
+  "pluginAlias": "ShopSavvyPriceDrop",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Track product prices and get HomeKit alerts when prices drop below your thresholds. Get your API key at [shopsavvy.com/data](https://shopsavvy.com/data).",
+  "footerDisplay": "For help, visit [github.com/shopsavvy/homebridge-shopsavvy](https://github.com/shopsavvy/homebridge-shopsavvy).",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Plugin Name",
+        "type": "string",
+        "default": "ShopSavvy",
+        "required": true
+      },
+      "apiKey": {
+        "title": "API Key",
+        "type": "string",
+        "required": true,
+        "description": "Your ShopSavvy Data API key (starts with ss_live_ or ss_test_)"
+      },
+      "pollInterval": {
+        "title": "Poll Interval (seconds)",
+        "type": "integer",
+        "default": 3600,
+        "minimum": 300,
+        "description": "How often to check prices, in seconds. Default is 3600 (1 hour)."
+      },
+      "products": {
+        "title": "Products",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "identifier": {
+              "title": "Product Identifier",
+              "type": "string",
+              "required": true,
+              "description": "Barcode, ASIN, URL, model number, or product name"
+            },
+            "name": {
+              "title": "Display Name",
+              "type": "string",
+              "description": "Friendly name for this product in HomeKit"
+            },
+            "priceThreshold": {
+              "title": "Price Threshold",
+              "type": "number",
+              "required": true,
+              "description": "Sensor triggers when price drops at or below this value"
+            }
+          }
+        }
+      }
+    }
+  }
+}
