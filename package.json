@@ -4,10 +4,16 @@
   "version": "1.0.0",
   "description": "Homebridge plugin for ShopSavvy price tracking. Maps tracked products to ContactSensor accessories that trigger when prices drop below your threshold.",
   "main": "dist/index.js",
+  "files": [
+    "dist",
+    "config.schema.json"
+  ],
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc -w",
-    "prepublishOnly": "npm run build"
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json -w",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"tests/*.test.mjs\"",
+    "prepublishOnly": "npm run typecheck && npm run build"
   },
   "keywords": [
     "homebridge-plugin",
@@ -19,20 +25,24 @@
   ],
   "author": "ShopSavvy by Monolith Technologies, Inc.",
   "license": "MIT",
+  "homepage": "https://shopsavvy.com/integrations/homebridge",
   "repository": {
     "type": "git",
-    "url": "https://github.com/shopsavvy/homebridge-shopsavvy"
+    "url": "git+https://github.com/shopsavvy/homebridge-shopsavvy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shopsavvy/homebridge-shopsavvy/issues"
   },
   "engines": {
-    "homebridge": ">=1.6.0",
-    "node": ">=18.0.0"
+    "homebridge": "^1.8.0 || ^2.0.0",
+    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24"
   },
   "dependencies": {
-    "@shopsavvy/sdk": "^1.1.0"
+    "@shopsavvy/sdk": "^1.0.2"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "homebridge": "^1.8.0",
+    "@types/node": "^22.0.0",
+    "homebridge": "^2.0.0",
     "typescript": "^5.4.0"
   }
 }
