@@ -5,13 +5,16 @@ import type {
 } from "homebridge"
 
 import type { ShopSavvyPlatform } from "./platform"
+import { HOMEKIT_STRING_MAX_LENGTH, homekitName } from "./homekit-name"
 
 export class ProductPriceAccessory {
   private service: Service
   private readonly platform: ShopSavvyPlatform
+  private readonly accessory: PlatformAccessory
 
   constructor(platform: ShopSavvyPlatform, accessory: PlatformAccessory) {
     this.platform = platform
+    this.accessory = accessory
 
     // Set accessory information
     const infoService =
@@ -26,7 +29,7 @@ export class ProductPriceAccessory {
       .setCharacteristic(platform.Characteristic.Model, "Price Tracker")
       .setCharacteristic(
         platform.Characteristic.SerialNumber,
-        accessory.context.productConfig?.identifier || "unknown"
+        (accessory.context.productConfig?.identifier || "unknown").slice(0, HOMEKIT_STRING_MAX_LENGTH)
       )
 
     // Create or restore the ContactSensor service
@@ -34,9 +37,10 @@ export class ProductPriceAccessory {
       accessory.getService(platform.Service.ContactSensor) ||
       accessory.addService(platform.Service.ContactSensor)
 
-    const displayName =
+    const displayName = homekitName(
       accessory.context.productConfig?.name ||
       `ShopSavvy: ${accessory.context.productConfig?.identifier || "Unknown"}`
+    )
 
     this.service.setCharacteristic(
       platform.Characteristic.Name,
@@ -55,8 +59,8 @@ export class ProductPriceAccessory {
    * - CONTACT_NOT_DETECTED (1) = price is at or below threshold (triggered / deal alert!)
    */
   getContactState(): CharacteristicValue {
-    const productConfig = this.service.accessory?.context?.productConfig
-    const latestPrice = this.service.accessory?.context?.latestPrice
+    const productConfig = this.accessory.context.productConfig
+    const latestPrice = this.accessory.context.latestPrice
 
     if (latestPrice == null || !productConfig) {
       // No data yet — default to normal state

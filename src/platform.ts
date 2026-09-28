@@ -8,11 +8,15 @@ import type {
 
 import { ShopSavvyDataAPI } from "@shopsavvy/sdk"
 import { ProductPriceAccessory } from "./accessory"
+import { homekitName } from "./homekit-name"
 
 export const PLATFORM_NAME = "ShopSavvyPriceDrop"
 export const PLUGIN_NAME = "homebridge-shopsavvy"
 
-interface ProductConfig {
+const DEFAULT_POLL_INTERVAL_SECONDS = 3600
+const MIN_POLL_INTERVAL_SECONDS = 300
+
+export interface ProductConfig {
   identifier: string
   name?: string
   priceThreshold: number
@@ -57,6 +61,13 @@ export class ShopSavvyPlatform implements DynamicPlatformPlugin {
       this.discoverDevices()
       this.startPolling()
     })
+
+    this.api.on("shutdown", () => {
+      if (this.pollTimer) {
+        clearInterval(this.pollTimer)
+        this.pollTimer = null
+      }
+    })
   }
 
   configureAccessory(accessory: PlatformAccessory): void {
@@ -84,7 +95,7 @@ export class ShopSavvyPlatform implements DynamicPlatformPlugin {
         existingAccessory.context.productConfig = productConfig
         new ProductPriceAccessory(this, existingAccessory)
       } else {
-        const displayName = productConfig.name || `ShopSavvy: ${productConfig.identifier}`
+        const displayName = homekitName(productConfig.name || `ShopSavvy: ${productConfig.identifier}`)
         this.log.info("Adding new accessory:", displayName)
 
         const accessory = new this.api.platformAccessory(displayName, uuid)
@@ -118,64 +129,62 @@ export class ShopSavvyPlatform implements DynamicPlatformPlugin {
   }
 
   private startPolling(): void {
-    const interval = (this.config.pollInterval || 3600) * 1000 // default 1 hour
+    const seconds = Math.max(this.config.pollInterval || DEFAULT_POLL_INTERVAL_SECONDS, MIN_POLL_INTERVAL_SECONDS)
 
     this.pollTimer = setInterval(() => {
       this.log.debug("Polling ShopSavvy for price updates...")
-      this.updateAllAccessories()
-    }, interval)
+      void this.updateAllAccessories()
+    }, seconds * 1000)
 
     // Initial fetch
-    this.updateAllAccessories()
+    void this.updateAllAccessories()
   }
 
-  private async updateAllAccessories(): Promise<void> {
+  /** Fetch current offers for every tracked product and update its sensor. */
+  async updateAllAccessories(): Promise<void> {
     if (!this.client) return
 
     for (const accessory of this.accessories) {
-      const productConfig = accessory.context.productConfig as ProductConfig
+      const productConfig = accessory.context.productConfig as ProductConfig | undefined
       if (!productConfig) continue
 
       try {
-        const result = await this.client.getProductOffers(productConfig.identifier)
-        const product = result.data as any
+        const result = await this.client.getCurrentOffers(productConfig.identifier)
+        const product = result.data[0]
 
         if (!product) {
-          this.log.warn(`No data for ${productConfig.identifier}`)
+          this.log.warn(`No product found for ${productConfig.identifier}`)
           continue
         }
 
-        const offers = product.offers || []
-        let lowestPrice: number | null = null
-
-        for (const offer of offers) {
-          if (offer.price != null) {
-            if (lowestPrice === null || offer.price < lowestPrice) {
-              lowestPrice = offer.price
-            }
-          }
-        }
+        const offers = product.offers ?? []
+        const lowestPrice = lowestOfferPrice(offers)
 
         accessory.context.latestPrice = lowestPrice
         accessory.context.productTitle = product.title
         accessory.context.offerCount = offers.length
 
-        // Update the contact sensor state
-        const contactService = accessory.getService(this.Service.ContactSensor)
-        if (contactService && lowestPrice !== null) {
-          const triggered = lowestPrice <= productConfig.priceThreshold
-          contactService.updateCharacteristic(
+        if (lowestPrice === null) {
+          this.log.info(`No priced offers right now for ${product.title || productConfig.identifier}`)
+          continue
+        }
+
+        const triggered = lowestPrice <= productConfig.priceThreshold
+        accessory
+          .getService(this.Service.ContactSensor)
+          ?.updateCharacteristic(
             this.Characteristic.ContactSensorState,
             triggered
               ? this.Characteristic.ContactSensorState.CONTACT_NOT_DETECTED
               : this.Characteristic.ContactSensorState.CONTACT_DETECTED
           )
 
-          if (triggered) {
-            this.log.info(
-              `Price drop detected for ${product.title || productConfig.identifier}: $${lowestPrice} <= $${productConfig.priceThreshold}`
-            )
-          }
+        if (triggered) {
+          this.log.info(
+            `Price drop detected for ${product.title || productConfig.identifier}: ${lowestPrice} <= ${productConfig.priceThreshold}`
+          )
+        } else {
+          this.log.debug(`${product.title || productConfig.identifier}: lowest price ${lowestPrice}`)
         }
       } catch (err) {
         this.log.warn(
@@ -184,4 +193,15 @@ export class ShopSavvyPlatform implements DynamicPlatformPlugin {
       }
     }
   }
+}
+
+/** Lowest numeric price across a product's offers, or null if none are priced. */
+export function lowestOfferPrice(offers: ReadonlyArray<{ price?: number | null }>): number | null {
+  let lowest: number | null = null
+  for (const offer of offers) {
+    if (typeof offer.price === "number" && Number.isFinite(offer.price)) {
+      if (lowest === null || offer.price < lowest) lowest = offer.price
+    }
+  }
+  return lowest
 }
